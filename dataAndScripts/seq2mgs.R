@@ -484,7 +484,7 @@ tryCatch({
   }
 
   raData = files %>% 
-    select(any_of(c("id", "type", "relativeAbundance", "readCount", 
+    select(any_of(c("id", "sampleName", "type", "relativeAbundance", "readCount", 
                     "readLength", "genomeSize", "coverage"))) %>% 
     distinct()
 
@@ -563,9 +563,9 @@ tryCatch({
   #*************************************
   toMerge = raData %>% filter(fileNeeded > 0) %>% 
     left_join(files %>% select(id, filePath), by = "id") %>% 
-    group_by(id, fileNeeded, readCount) %>% 
+    group_by(id, sampleName, fileNeeded, readCount) %>% 
     summarise(file1 = filePath[1], 
-              file2 = ifelse(is.na(filePath[2]), "", filePath[2]), .groups = 'drop')
+              file2 = ifelse(is.na(filePath[2]), "", filePath[2]), .groups = 'drop') 
   
   for(i in 1:nrow(toMerge)){
     
@@ -582,9 +582,9 @@ tryCatch({
     if(fullFile > 0){
       for(j in 1:fullFile){
         system(sprintf(
-          "rename.sh in=%s in2=%s out=%s/tempFile%i_full%i.fastq.gz int=t prefix=fileId%i_full_%i_read 2>/dev/null",
+          "rename.sh in=%s in2=%s out=%s/tempFile%i_full%i.fastq.gz int=t prefix=%s_full_%i_read 2>/dev/null",
           toMerge$file1[i], toMerge$file2[i],
-          tempFolder, i, j, toMerge$id[i], j), intern = F)
+          tempFolder, i, j, toMerge$sampleName[i], j), intern = F)
       }
     }
     
@@ -599,8 +599,8 @@ tryCatch({
       partialReads = as.numeric(partialReads[!is.na(partialReads)]) %>% round(0)
       
       system(sprintf(
-        "rename.sh in=%s/partial.fastq.gz out=%s/tempFile%i_partial.fastq.gz int=t ow=t prefix=fileId%i_partial_read 2>&1",
-        tempFolder, tempFolder, i, toMerge$id[i]), intern = T)
+        "rename.sh in=%s/partial.fastq.gz out=%s/tempFile%i_partial.fastq.gz int=t ow=t prefix=%s_partial_read 2>&1",
+        tempFolder, tempFolder, i, toMerge$sampleName[i]), intern = T)
       
       system(sprintf("rm %s/partial.fastq.gz", tempFolder), intern = T)
     }
@@ -651,7 +651,7 @@ tryCatch({
         # limits = list(minBackBases = minBackBases, maxBackBases = maxBackBases)
       } 
     }
-    
+
     metaData = list(
       timestamp = Sys.time() %>% as.character(),
       inputFile = inputFile,
@@ -662,7 +662,7 @@ tryCatch({
       fileData = raData %>% select( -readsNeeded, -readsUsed) %>% 
         left_join(
           files %>% 
-            select(-type, -any_of(c("relativeAbundance", "coverage", "genomeSize")), 
+            select(-type, -sampleName, -any_of(c("relativeAbundance", "coverage", "genomeSize")), 
                                  -readCount, -readLength, -fileId), by = "id") %>% 
         group_by(across(c(-filePath, -modDate, -fileSize, -fileName))) %>%
         summarise(fileName1 = fileName[1], 
@@ -740,7 +740,7 @@ tryCatch({
                        mutate(newFile = F)) %>% 
     left_join(raData %>% 
                 select(-any_of(c("relativeAbundance", "coverage", "genomeSize")), 
-                       -type, -readCount, -readLength, -readsUsed), 
+                       -type, -readCount, -readLength, -readsUsed, -sampleName), 
               by = "id") %>% mutate(runId = runId)
   #If the output file file will be overwritten, delete old one first from the database
   q = dbSendQuery(myConn,"PRAGMA foreign_keys = ON")
